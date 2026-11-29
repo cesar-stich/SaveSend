@@ -10,9 +10,16 @@ import {
   type PasswordCheck,
 } from "./security.server";
 
+// Demo defaults so the project runs on any host (e.g. Vercel) without configuring anything.
+// The demo password is shown on the entry screen on purpose; real deployments should set
+// SESSION_SECRET and SITE_PASSWORD, which always take priority over these values.
+const DEMO_SESSION_SECRET = "safesend-demo-session-secret-for-hackathon-belo-2026";
+const DEMO_SITE_PASSWORD = "0000";
+
 async function gateSession() {
-  const password = process.env['SESSION_SECRET'];
-  if (!password) throw new Error("No se pudo iniciar la protección de acceso.");
+  const configured = process.env['SESSION_SECRET'];
+  // The session library needs at least 32 characters; a shorter value falls back to the demo secret.
+  const password = configured && configured.length >= 32 ? configured : DEMO_SESSION_SECRET;
   setResponseHeader("Cache-Control", "no-store");
   return useSession<{ unlocked?: boolean }>({
     password,
@@ -23,8 +30,7 @@ async function gateSession() {
 }
 
 function checkPassword(password: string) {
-  const expected = process.env['SITE_PASSWORD'];
-  if (!expected) throw new Error("La clave de acceso no está disponible.");
+  const expected = process.env['SITE_PASSWORD'] || DEMO_SITE_PASSWORD;
   return passwordMatches(password, expected);
 }
 
