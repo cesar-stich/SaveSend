@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { USD_RATES } from "@/lib/wallet-store";
 import { CountryFlag, type TransferContact } from "./TransferContactsSheet";
 import { ParticleField } from "./ParticleField";
+import { PEN_PER_USD } from "@/lib/best-rate";
 
-export const PEN_PER_USD = 3.75;
+export { PEN_PER_USD };
 
 export interface DestinationCurrencyMeta {
   code: string;

@@ -12,6 +12,9 @@ import {
   type TransferContact,
 } from "@/components/belo/TransferContactsSheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BestRateAgent, type BestRateOutcome, type BestRateRequest } from "@/components/belo/BestRateAgent";
+import { SendModeChoice, type SendMode } from "@/components/belo/SendModePicker";
+import { PEN_PER_USD, totalWithFee } from "./best-rate";
 
 export type CurrencyCode = "USD" | "EUR" | "BRL" | "BTC";
 export type TransactionType = "transfer" | "swap" | "payment" | "yield";
@@ -195,7 +198,28 @@ export interface Receipt {
   /** Local date and time, e.g. "28 nov 2026, 18:42". */
   dateLabel: string;
 }
-type OperationResult = { ok: boolean; error?: string; receipt?: Receipt };
+type OperationResult = {
+  ok: boolean;
+  error?: string;
+  receipt?: Receipt;
+  /** Set when the best-rate agent ran: what was finally charged and how much it saved. */
+  chargedUsd?: number;
+  savedUsd?: number;
+  merchant?: string | undefined;
+};
+
+/** Passing these opens the "¿Cómo quieres pagar?" window (instant or best rate) before the password. */
+export interface TransferOptions {
+  normalFeeRate: number;
+  /** The "Total a pagar" the user is looking at, in soles, so the window shows the same number. */
+  totalPen?: number;
+}
+
+interface ModeRequest {
+  basePen: number;
+  normalTotalPen: number;
+  normalFeeRate: number;
+}
 
 function newReceipt(): Receipt {
   const now = new Date();
@@ -221,7 +245,7 @@ interface WalletContextValue extends PersistedWallet {
   /** Everything the user can spend, in USD: dollars + other currencies converted. */
   totalBalanceUsd: number;
   completeOnboarding: () => void;
-  sendTransfer: (belotag: string, amount: number, currency: CurrencyCode) => Promise<OperationResult>;
+  sendTransfer: (belotag: string, amount: number, currency: CurrencyCode, options?: TransferOptions) => Promise<OperationResult>;
   executeSwap: (
     fromCurrency: CurrencyCode,
     toCurrency: CurrencyCode,
@@ -259,6 +283,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [approval, setApproval] = useState<ApprovalRequest | null>(null);
   const [approvalStage, setApprovalStage] = useState<"password" | "code">("password");
   const approvalRef = useRef<((outcome: ApprovalOutcome) => void) | null>(null);
+  const [bestRate, setBestRate] = useState<BestRateRequest | null>(null);
+  const bestRateRef = useRef<((outcome: BestRateOutcome) => void) | null>(null);
+  const [modeRequest, setModeRequest] = useState<ModeRequest | null>(null);
+  const modeRef = useRef<((mode: SendMode | null) => void) | null>(null);
   const busyRef = useRef(false);
   const blockMessageRef = useRef<string | null>(null);
   const latestState = useRef(state);
@@ -271,9 +299,39 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     resolve?.(outcome);
   };
 
+  const finishBestRate = (outcome: BestRateOutcome) => {
+    const resolve = bestRateRef.current;
+    bestRateRef.current = null;
+    setBestRate(null);
+    resolve?.(outcome);
+  };
+
+  const requestBestRate = (request: BestRateRequest) =>
+    new Promise<BestRateOutcome>((resolve) => {
+      bestRateRef.current = resolve;
+      setBestRate(request);
+    });
+
+  const finishMode = (mode: SendMode | null) => {
+    const resolve = modeRef.current;
+    modeRef.current = null;
+    setModeRequest(null);
+    resolve?.(mode);
+  };
+
+  const requestMode = (request: ModeRequest) =>
+    new Promise<SendMode | null>((resolve) => {
+      modeRef.current = resolve;
+      setModeRequest(request);
+    });
+
   useEffect(() => () => {
     approvalRef.current?.("cancelled");
     approvalRef.current = null;
+    bestRateRef.current?.({ kind: "cancelled" });
+    bestRateRef.current = null;
+    modeRef.current?.(null);
+    modeRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -374,7 +432,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, hasOnboarded: true }));
   };
 
-  const sendTransfer = async (belotag: string, amount: number, currency: CurrencyCode) => {
+  const sendTransfer = async (belotag: string, amount: number, currency: CurrencyCode, options?: TransferOptions) => {
     const cleanTag = belotag.trim();
     if (!cleanTag || cleanTag.length < 2) {
       return { ok: false, error: "Ingresa un alias válido." };
@@ -388,17 +446,54 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return { ok: false, error: "Saldo insuficiente para esta transferencia." };
     }
     const normalizedTag = normalizeTag(cleanTag);
+
+    // "¿Cómo quieres pagar?": instant at the current rate, or best rate (may take longer).
+    let mode: SendMode = "normal";
+    if (options && currency === "USD") {
+      if (busyRef.current) return { ok: false, error: "Ya hay una operación pendiente de confirmación." };
+      busyRef.current = true;
+      const chosen = await requestMode({
+        basePen: (usdCost / (1 + options.normalFeeRate)) * PEN_PER_USD,
+        normalTotalPen: options.totalPen ?? usdCost * PEN_PER_USD,
+        normalFeeRate: options.normalFeeRate,
+      });
+      busyRef.current = false;
+      if (!chosen) return { ok: false, error: "Envío cancelado. No se realizó ningún cargo." };
+      mode = chosen;
+    }
+
     const auth = await authorizeOutgoing("transfer", usdCost, normalizedTag);
     if (!auth.ok) return auth;
     if (usdCost > spendable() + 0.005) return { ok: false, error: "Saldo insuficiente para esta transferencia." };
+
+    // Best-rate agent: the authorized money waits in custody while merchants are compared.
+    let chargedUsd = usdCost;
+    let merchant: string | undefined;
+    if (options && currency === "USD" && mode === "best") {
+      const baseUsd = usdCost / (1 + options.normalFeeRate);
+      busyRef.current = true;
+      const deal = await requestBestRate({ recipient: normalizedTag, baseUsd, normalFeeRate: options.normalFeeRate, normalTotalUsd: usdCost });
+      busyRef.current = false;
+      if (deal.kind === "cancelled") {
+        return { ok: false, error: "Envío cancelado. Tu plata salió de custodia y volvió a tu saldo; no se realizó ningún cargo." };
+      }
+      if (deal.kind === "best") {
+        chargedUsd = Math.min(usdCost, totalWithFee(baseUsd, deal.feeRate));
+        merchant = deal.merchant;
+      }
+    }
+    // Not rounded here, so the saving shown by the agent and by the receipt is the same number.
+    const savedUsd = Math.max(0, usdCost - chargedUsd);
+    const chargedAmount = currency === "USD" ? chargedUsd : amount;
+
     const receipt = newReceipt();
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       title: `Envío a ${normalizedTag}`,
-      subtitle: `Op. #${receipt.id} · ${currency}`,
+      subtitle: merchant ? `Op. #${receipt.id} · mejor tasa vía ${merchant}` : `Op. #${receipt.id} · ${currency}`,
       type: "transfer",
-      amountDisplay: `−${formatCurrencyAmount(amount, currency)}`,
-      usdImpact: -usdCost,
+      amountDisplay: `−${formatCurrencyAmount(chargedAmount, currency)}`,
+      usdImpact: -chargedUsd,
       isPositive: false,
       dateLabel: "Ahora mismo",
       createdAt: Date.now(),
@@ -406,10 +501,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
     setState((prev) => ({
       ...prev,
-      ...debitAcrossCurrencies(prev.balanceUsd, prev.holdings, usdCost),
+      ...debitAcrossCurrencies(prev.balanceUsd, prev.holdings, chargedUsd),
       transactions: [newTx, ...prev.transactions],
     }));
-    return { ok: true, receipt };
+    return options ? { ok: true, receipt, chargedUsd, savedUsd, merchant } : { ok: true, receipt };
   };
 
   const executeSwap = (fromCurrency: CurrencyCode, toCurrency: CurrencyCode, amount: number) => {
@@ -591,6 +686,36 @@ export function WalletProvider({ children }: { children: ReactNode }) {
               onBlocked={(message) => { blockMessageRef.current = message; finishApproval("blocked"); }}
             />
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={modeRequest !== null} onOpenChange={(open) => { if (!open) finishMode(null); }}>
+        <DialogContent className="max-w-[calc(100%-32px)] sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>¿Cómo quieres pagar?</DialogTitle>
+            <DialogDescription>Elige una opción. Después te pedimos tu clave.</DialogDescription>
+          </DialogHeader>
+          {modeRequest && (
+            <SendModeChoice
+              basePen={modeRequest.basePen}
+              normalTotalPen={modeRequest.normalTotalPen}
+              normalFeeRate={modeRequest.normalFeeRate}
+              onChoose={finishMode}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={bestRate !== null} onOpenChange={(open) => { if (!open) finishBestRate({ kind: "cancelled" }); }}>
+        <DialogContent
+          className="max-w-[calc(100%-32px)] sm:max-w-sm"
+          onInteractOutside={(event) => event.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle>Agente de mejor tasa</DialogTitle>
+            <DialogDescription>
+              {bestRate ? `Buscamos quién te cobra menos por enviar a ${bestRate.recipient}.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {bestRate && <BestRateAgent request={bestRate} onResolve={finishBestRate} />}
         </DialogContent>
       </Dialog>
     </WalletContext.Provider>

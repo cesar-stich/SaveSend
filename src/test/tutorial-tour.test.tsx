@@ -17,7 +17,11 @@ describe("Tutorial tour", () => {
     expect(screen.getByText("Bienvenido a SafeSend AI 👋")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Empezar/ }));
     expect(screen.getByText("Tu saldo")).toBeInTheDocument();
-    for (let i = 0; i < 7; i++) fireEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText("Transferir")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(screen.getByText("Agente de mejor tasa 🤝")).toBeInTheDocument();
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
     expect(screen.getByText("¿Qué significa…?")).toBeInTheDocument();
     expect(screen.getByText("Dólar digital (USDC)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "¡Listo!" }));

@@ -25,6 +25,17 @@ const STEPS: TourStep[] = [
   { target: "balance", title: "Tu saldo", body: "Es tu dinero, guardado en dólares digitales. El ojito lo oculta si alguien mira tu pantalla." },
   { target: "alias", title: "Tu alias: @laura.safesend", body: "Es tu nombre de usuario en SafeSend AI, como tu número de cuenta pero fácil de recordar. Compártelo para que te envíen dinero." },
   { target: "transfer", title: "Transferir", body: "Envía dinero a otro país. Buscamos la ruta más barata y ves el total antes de pagar." },
+  {
+    target: null,
+    title: "Agente de mejor tasa 🤝",
+    body: "Al tocar Enviar eliges cómo pagar: ⚡ al instante con la tasa actual, o 🤝 con mejor tasa, que puede demorar un poco más porque un agente busca por ti quién te cobra menos. Funciona como un mercado P2P, pero sin que tengas que comparar nada.",
+    bullets: [
+      "💰 Beneficio: pagas menos comisión. La ganancia es una mejor tasa, no especular con cripto.",
+      "🔎 Cómo elige: compara comerciantes por precio, reputación y tiempo de respuesta, y descarta a los poco confiables.",
+      "⏱️ Ves en vivo las ofertas y cuánto vas ahorrando. Tu plata queda en custodia hasta que el comerciante confirma.",
+      "⌛ Si pasan 30 segundos sin confirmar, eliges: seguir esperando la mejor tasa o pagar al instante con la tasa actual.",
+    ],
+  },
   { target: "swap", title: "Intercambiar", body: "Cambia tu dinero entre dólares, euros, reales y bitcoin." },
   { target: "qr", title: "Pagar con QR", body: "Paga en tiendas escaneando su código, sin efectivo ni tarjeta." },
   {

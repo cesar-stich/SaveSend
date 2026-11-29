@@ -34,5 +34,19 @@ describe("Guru chat amount editing", () => {
     expect(sendTransfer.mock.calls[0]?.[0]).toBe("@lucia.es");
     expect(sendTransfer.mock.calls[0]?.[1]).toBeCloseTo(27.324, 5);
     expect(sendTransfer.mock.calls[0]?.[2]).toBe("USD");
+    // Passing the fee opens the "¿Cómo quieres pagar?" window (instant or best rate) in the wallet.
+    expect(sendTransfer.mock.calls[0]?.[3]?.normalFeeRate).toBe(0.012);
+    expect(sendTransfer.mock.calls[0]?.[3]?.totalPen).toBeCloseTo(27.324 * 3.75, 5);
+  });
+
+  it("offers the recipient's currency first", async () => {
+    render(<GuruChat />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Guru chat" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Enviar dinero$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Lucía/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^€10$/ }));
+    const options = await screen.findAllByRole("radio");
+    expect(options[0]).toHaveTextContent("EUR");
+    expect(options[0]).toHaveAttribute("aria-checked", "true");
   });
 });

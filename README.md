@@ -157,9 +157,10 @@ Con el proyecto corriendo ([cómo levantarlo](#correr-el-proyecto)), prueba esto
 | 2 | Abre **Guru chat** y escribe *"envía 50 soles a Sofía"* | El resumen con lo que recibe Sofía en MXN y el total en soles |
 | 3 | Escribe *"¿cuál es mi saldo?"* o *"¿cuánto gasté?"* | Respuestas con los datos de la billetera |
 | 4 | Escribe *"envía 1800 dólares a @nuevo.contacto"* | Riesgo alto (75/100), sus motivos y el código SMS en pantalla |
-| 5 | Ve a **Transferir**, elige un contacto y toca **Buscar mejor ruta** | La comparación de redes y un único total a pagar |
-| 6 | Abre `/demo-qr/index.html` en otra pantalla y apunta la cámara de Guru | El envío se llena solo desde el QR de cobro |
-| 7 | Pon una clave equivocada varias veces | *"Te quedan N intentos"* y, al quinto error, bloqueo de 5 minutos |
+| 5 | Ve a **Transferir**, elige un contacto, pon el monto y toca **Enviar** | La ventana *"¿Cómo quieres pagar?"*: **al instante** o **con mejor tasa** |
+| 6 | Elige **Pagar con mejor tasa** | El agente compara comerciantes en vivo (precio, reputación y tiempo de respuesta) y te muestra cuánto ahorras. Con *"Demo: simular que el comerciante no confirma"*, a los 30 s te deja seguir esperando o pagar al instante |
+| 7 | Abre `/demo-qr/index.html` en otra pantalla y apunta la cámara de Guru | El envío se llena solo desde el QR de cobro |
+| 8 | Pon una clave equivocada varias veces | *"Te quedan N intentos"* y, al quinto error, bloqueo de 5 minutos |
 
 <details>
 <summary><b>💬 Más frases que entiende Guru</b></summary>
@@ -204,7 +205,7 @@ Antes de confirmar, la persona ve **un único número**: el total que paga en su
 | Paso | En producción | En este prototipo |
 |---|---|---|
 | Cotización | Precio en vivo de cada proveedor | Tasas fijas en [`TransferRateScreen.tsx`](src/components/belo/TransferRateScreen.tsx) (por ejemplo, 1 USD = S/ 3.75) |
-| Elección de ruta | Compara el costo real de cada red | Pantalla *"Buscando mejor ruta"* con costos de referencia, donde USDC en Solana sale como ganadora |
+| Elección de ruta | Compara el costo real de cada red y de cada comerciante | Al tocar **Enviar**, la persona elige **pagar al instante** o **con mejor tasa**. Con mejor tasa, un agente ([`best-rate.ts`](src/lib/best-rate.ts)) compara comerciantes simulados por precio, reputación y tiempo de respuesta, con la plata en custodia y una espera máxima de 30 s |
 | Costo total | Comisiones de red + margen de cambio | Una comisión fija por país del 1.1 % al 1.3 % sobre el monto, que es también el costo que muestra la ruta ganadora |
 | Liquidación | Compra, envío y venta reales | Se descuenta el total del saldo de quien envía; del lado de quien recibe no se mueve nada |
 

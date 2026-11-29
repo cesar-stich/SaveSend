@@ -137,7 +137,7 @@ export function GuruChat() {
   const [draft, setDraft] = useState("");
   const [isReplying, setIsReplying] = useState(false);
   const [step, setStep] = useState<FlowStep>("idle");
-  const [selectedContact, setSelectedContact] = useState<TransferContact | null>(null);
+  const [paidResult, setPaidResult] = useState<{ pen: number; savedPen: number } | null>(null);  const [selectedContact, setSelectedContact] = useState<TransferContact | null>(null);
   const [inputMode, setInputMode] = useState<GuruInputMode>("recipient");
   const [amount, setAmount] = useState(0);
   const [pendingAlias, setPendingAlias] = useState<string | null>(null);
@@ -282,7 +282,11 @@ export function GuruChat() {
   const confirmSend = async () => {
     if (!selectedContact || !summary || isReplying) return;
     setIsReplying(true);
-    const result = await sendTransfer(selectedContact.belotag, summary.totalUsd, "USD");
+    // Opens "¿Cómo quieres pagar?" (instant or best rate) before asking for the password.
+    const result = await sendTransfer(selectedContact.belotag, summary.totalUsd, "USD", {
+      normalFeeRate: summary.destination.interestRate,
+      totalPen: summary.totalToPayPen,
+    });
     setIsReplying(false);
     if (!result.ok) {
       addMessage("assistant", result.error ?? "No se pudo completar el envío. Revisa el monto e inténtalo otra vez.");
@@ -290,9 +294,14 @@ export function GuruChat() {
     }
 
     addMessage("user", "Confirmar envío");
+    const paidPen = result.chargedUsd !== undefined ? result.chargedUsd * PEN_PER_USD : summary.totalToPayPen;
+    const saving = result.merchant && result.savedUsd
+      ? ` El agente de mejor tasa eligió a ${result.merchant}: ahorraste S/ ${formatNumber(result.savedUsd * PEN_PER_USD)}.`
+      : "";
+    setPaidResult({ pen: paidPen, savedPen: (result.savedUsd ?? 0) * PEN_PER_USD });
     addMessage(
       "assistant",
-      `Listo. Enviamos ${summary.destination.symbol}${formatNumber(summary.recipientAmount)} ${summary.destination.code} a ${selectedContact.name}. Pagaste S/ ${formatNumber(summary.totalToPayPen)} en total.${result.receipt ? ` Comprobante: Op. #${result.receipt.id} · ${result.receipt.dateLabel}.` : ""}`,
+      `Listo. Enviamos ${summary.destination.symbol}${formatNumber(summary.recipientAmount)} ${summary.destination.code} a ${selectedContact.name}. Pagaste S/ ${formatNumber(paidPen)} en total.${saving}${result.receipt ? ` Comprobante: Op. #${result.receipt.id} · ${result.receipt.dateLabel}.` : ""}`,
     );
     setStep("success");
   };
@@ -752,6 +761,31 @@ export function GuruChat() {
                   <Button type="button" variant="ghost" onClick={editAmount} disabled={isReplying} className="mt-2 h-9 w-full gap-2 text-xs text-primary">
                     <Pencil className="size-3.5" /> Editar monto
                   </Button>
+                  <div className="relative mt-3 space-y-2">
+                    <p className="text-[11px] font-semibold text-muted-foreground">¿En qué moneda está el monto?</p>
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Moneda del monto">
+                      {(["recipient", "pen"] as const).map((mode) => {
+                        const label = mode === "pen" ? `S/ ${formatNumber(amount)} PEN` : `${summary.destination.symbol}${formatNumber(amount)} ${summary.destination.code}`;
+                        const tooMuch = calculateGuruTransfer(amount, selectedContact, mode).totalToPayPen > balancePen;
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            role="radio"
+                            aria-checked={inputMode === mode}
+                            disabled={isReplying || (tooMuch && inputMode !== mode)}
+                            title={tooMuch ? "Supera tu saldo disponible" : undefined}
+                            onClick={() => setInputMode(mode)}
+                            className={`rounded-xl border px-2 py-2 text-xs font-bold tabular-nums transition-all disabled:opacity-40 ${
+                              inputMode === mode ? "border-primary bg-accent/70 ring-2 ring-primary/30" : "border-border bg-card/70 text-muted-foreground hover:border-primary/40"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <div className="mt-4 space-y-2 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">Comisión ({summary.destination.interestPercent})</span>
@@ -785,7 +819,10 @@ export function GuruChat() {
                 <div className="glass-card rounded-[24px] border-primary/20 bg-accent/45 p-4 text-center">
                   <CheckCircle2 className="mx-auto size-8 text-mint" />
                   <p className="mt-2 text-sm font-bold">Envío completado</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Total pagado: S/ {formatNumber(summary.totalToPayPen)}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Total pagado: S/ {formatNumber(paidResult?.pen ?? summary.totalToPayPen)}</p>
+                  {paidResult && paidResult.savedPen > 0 && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-primary">Ahorraste S/ {formatNumber(paidResult.savedPen)} con la mejor tasa</p>
+                  )}
                   <Button type="button" variant="secondary" onClick={() => startSend("Hacer otro envío")} className="mt-3 h-9 rounded-full text-xs">
                     Hacer otro envío
                   </Button>

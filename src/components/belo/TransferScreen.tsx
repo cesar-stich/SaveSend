@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, Delete } from "lucide-react";
+import { ChevronLeft, Delete, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWallet, type Receipt } from "@/lib/wallet-store";
 import { SuccessOverlay } from "./BeloBrand";
@@ -9,19 +9,20 @@ import {
   TransferContactsSheet,
   type TransferContact,
 } from "./TransferContactsSheet";
-import { COUNTRY_CURRENCY_MAP, PEN_PER_USD, TransferRateScreen } from "./TransferRateScreen";
+import { COUNTRY_CURRENCY_MAP, PEN_PER_USD } from "./TransferRateScreen";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"] as const;
 
 export function TransferScreen({ onBack }: { onBack: () => void }) {
   // Everything the user holds is spendable (other currencies are converted when sending).
   const { totalBalanceUsd: balanceUsd, sendTransfer, contacts, addContact } = useWallet();
-  const [step, setStep] = useState<"contacts" | "amount" | "rate">("contacts");
+  const [step, setStep] = useState<"contacts" | "amount">("contacts");
+  const [sending, setSending] = useState(false);
   const [inputMode, setInputMode] = useState<"recipient" | "pen">("recipient");
   const [amountStr, setAmountStr] = useState("0");
   const [selectedContact, setSelectedContact] = useState<TransferContact | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sentInfo, setSentInfo] = useState<{ contact: TransferContact; formatted: string; receipt?: Receipt | undefined } | null>(null);
+  const [sentInfo, setSentInfo] = useState<{ contact: TransferContact; formatted: string; receipt?: Receipt | undefined; saving: string } | null>(null);
 
   const numericAmount = Number(amountStr) || 0;
   const destMeta = selectedContact ? COUNTRY_CURRENCY_MAP[selectedContact.countryCode] : COUNTRY_CURRENCY_MAP.ES;
@@ -56,9 +57,10 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
 
   const completeSendTo = async (contact: TransferContact) => {
     const usdToSend = Math.max(0.01, Number(totalUsd.toFixed(2)));
-    const res = await sendTransfer(contact.belotag, usdToSend, "USD");
+    // Opens "¿Cómo quieres pagar?" (instant or best rate) before asking for the password.
+    const res = await sendTransfer(contact.belotag, usdToSend, "USD", { normalFeeRate: destMeta.interestRate, totalPen });
     if (!res.ok) {
-      // The rate screen has no error slot; return to the amount step, which shows it.
+      // Shown under the amount (e.g. "Envío cancelado" when the payment window is closed).
       setError(res.error ?? "No se pudo completar el envío.");
       setStep("amount");
       return;
@@ -67,7 +69,11 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
       inputMode === "recipient"
         ? `${destMeta.symbol}${numericAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${destMeta.code}`
         : `S/ ${numericAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PEN`;
-    setSentInfo({ contact, formatted, receipt: res.receipt });
+    const charged = res.chargedUsd ?? usdToSend;
+    const saving = res.merchant && res.savedUsd
+      ? ` Pagaste S/ ${(charged * PEN_PER_USD).toFixed(2)}: ahorraste S/ ${(res.savedUsd * PEN_PER_USD).toFixed(2)} con la mejor tasa (vía ${res.merchant}).`
+      : ` Pagaste S/ ${(charged * PEN_PER_USD).toFixed(2)} en total.`;
+    setSentInfo({ contact, formatted, receipt: res.receipt, saving });
   };
 
   const handleSendAction = () => {
@@ -83,7 +89,11 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
       setError("Saldo insuficiente");
       return;
     }
-    setStep("rate");
+    if (sending) return;
+    // Straight to "¿Cómo quieres pagar?" (instant or best rate); the total is already on screen.
+    setError(null);
+    setSending(true);
+    void completeSendTo(selectedContact).finally(() => setSending(false));
   };
 
   if (sentInfo) {
@@ -91,7 +101,7 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
       <SuccessOverlay
         title="¡Envío completado!"
         amount={sentInfo.formatted}
-        detail={`Enviado a ${sentInfo.contact.name} (${sentInfo.contact.belotag}) en ${sentInfo.contact.countryName}.`}
+        detail={`Enviado a ${sentInfo.contact.name} (${sentInfo.contact.belotag}) en ${sentInfo.contact.countryName}.${sentInfo.saving}`}
         onDone={onBack}
         receipt={sentInfo.receipt}
       />
@@ -111,18 +121,6 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
           setError(null);
           setStep("amount");
         }}
-      />
-    );
-  }
-
-  if (step === "rate") {
-    return (
-      <TransferRateScreen
-        contact={selectedContact}
-        amount={numericAmount}
-        inputMode={inputMode}
-        onBack={() => setStep("amount")}
-        onAccept={() => completeSendTo(selectedContact)}
       />
     );
   }
@@ -218,10 +216,10 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
         <Button
           type="button"
           onClick={handleSendAction}
-          disabled={!canSend}
+          disabled={!canSend || sending}
           className="liquid-button h-13 w-full rounded-full text-base font-bold"
         >
-          Buscar mejor ruta
+          <Send className="size-4" /> Enviar
         </Button>
       </div>
     </div>
