@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Delete, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function PasswordForm({ verify, onSuccess, submitLabel = "Entrar" }: {
+export function PasswordForm({ verify, onSuccess, submitLabel = "Entrar", hint }: {
   verify: (password: string) => Promise<{ ok: boolean; message?: string }>;
   onSuccess: () => void;
   submitLabel?: string;
+  /** Short note shown under the field (used on the entry screen for the demo password). */
+  hint?: ReactNode;
 }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,8 @@ export function PasswordForm({ verify, onSuccess, submitLabel = "Entrar" }: {
           onChange={(event) => { setPassword(event.target.value); setError(""); }}
           aria-invalid={Boolean(error)} aria-describedby={error ? "password-error" : undefined}
           className="soft-inset h-13 rounded-2xl text-center text-2xl tracking-[0.3em] focus-visible:ring-primary/30" />
-        {error && <p id="password-error" role="alert" className="text-sm text-destructive">{error}</p>}
+        {hint && <p className="text-center text-xs text-muted-foreground">{hint}</p>}
+        {error &&<p id="password-error" role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
       {keypadOpen && (
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado de la clave">

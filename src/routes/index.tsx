@@ -212,7 +212,12 @@ function Index() {
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Ingresa tu clave para entrar a tu billetera.</p>
           <LogoutNotice />
         </div>
-        <div className="relative"><PasswordForm verify={(password) => unlockWallet({ data: { password } })} onSuccess={() => { void router.invalidate(); }} /></div>
+        <div className="relative"><PasswordForm
+          verify={(password) => unlockWallet({ data: { password } })}
+          onSuccess={() => { void router.invalidate(); }}
+          // Shown on purpose: this is a demo with simulated data, so judges and testers can get in.
+          hint={<>(Demo: la clave es <b className="font-bold tracking-[0.2em] text-primary">0000</b>)</>}
+        /></div>
       </main>
     );
   }
