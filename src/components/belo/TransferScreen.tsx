@@ -56,7 +56,9 @@ export function TransferScreen({ onBack }: { onBack: () => void }) {
   };
 
   const completeSendTo = async (contact: TransferContact) => {
-    const usdToSend = Math.max(0.01, Number(totalUsd.toFixed(2)));
+    // Not rounded to cents here: the wallet rounds when debiting, and rounding first would make the
+    // soles shown by the payment window differ by a cent from the "Pagas S/ … en total" on screen.
+    const usdToSend = Math.max(0.01, totalUsd);
     // Opens "¿Cómo quieres pagar?" (instant or best rate) before asking for the password.
     const res = await sendTransfer(contact.belotag, usdToSend, "USD", { normalFeeRate: destMeta.interestRate, totalPen });
     if (!res.ok) {

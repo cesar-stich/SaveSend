@@ -29,18 +29,27 @@ Prototipo funcional para el reto **Belo · Plata sin fronteras**.
 
 <table>
   <tr>
+    <th align="center" width="50%">🤝 Agente de mejor tasa</th>
+    <th align="center" width="50%">⏱️ Si pasan 30 segundos</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/media/demo-transfer.gif" alt="Transferir: monto, ventana '¿Cómo quieres pagar?', mejor tasa y el agente comparando comerciantes con el ahorro en vivo" width="280" /></td>
+    <td align="center"><img src="docs/media/demo-agent-timeout.gif" alt="El comerciante no confirma a tiempo: la app pregunta si seguir esperando o pagar al instante, y en el segundo intento se aprueba" width="280" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Pones el monto, tocas <b>Enviar</b> y eliges <b>pagar con mejor tasa</b>. El agente compara comerciantes por precio, reputación y tiempo de respuesta, descarta al poco confiable y te muestra <b>cuánto ahorras</b>.</sub></td>
+    <td align="center"><sub>Si nadie confirma en 30 s, la plata sigue en custodia y eliges: <b>seguir esperando</b> la mejor tasa o <b>pagar al instante</b> con la tasa actual. <i>(La espera está acelerada en el GIF.)</i></sub></td>
+  </tr>
+  <tr>
     <th align="center">🤖 Envío con una frase</th>
-    <th align="center">💸 Envío paso a paso</th>
     <th align="center">🛡️ Riesgo alto + código SMS</th>
   </tr>
   <tr>
-    <td align="center"><img src="docs/media/demo-guru.gif" alt="Guru prepara un envío a partir de la frase 'envía 50 soles a Sofía'" width="260" /></td>
-    <td align="center"><img src="docs/media/demo-transfer.gif" alt="Transferencia manual: contacto, monto, búsqueda de la mejor ruta y confirmación" width="260" /></td>
-    <td align="center"><img src="docs/media/demo-security.gif" alt="Envío inusual: el motor de riesgo explica los motivos y pide un código SMS" width="260" /></td>
+    <td align="center"><img src="docs/media/demo-guru.gif" alt="Guru prepara un envío a partir de la frase 'envía 50 soles a Sofía' y se paga al instante" width="280" /></td>
+    <td align="center"><img src="docs/media/demo-security.gif" alt="Envío inusual: el motor de riesgo explica los motivos y pide un código SMS" width="280" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>Escribes <i>"envía 50 soles a Sofía"</i>, Guru arma el resumen con el total en soles y confirmas con tu clave.</sub></td>
-    <td align="center"><sub>Eliges contacto y monto, la app compara redes y te muestra <b>un único total</b> antes de enviar.</sub></td>
+    <td align="center"><sub>Escribes <i>"envía 50 soles a Sofía"</i>, Guru arma el resumen con la moneda del monto y el total, y pagas al instante con tu clave.</sub></td>
     <td align="center"><sub>US$ 1,800 a un alias nuevo: puntaje 75/100, motivos legibles y un código de 6 dígitos antes de mover la plata.</sub></td>
   </tr>
 </table>
@@ -60,6 +69,7 @@ Millones de latinoamericanos viven entre fronteras. Mandan plata a su familia, c
 | | |
 |---|---|
 | **Envía a cualquier país** | Elige un contacto o escribe cualquier alias. Por detrás, la plata viaja como dólar digital ([ver cómo](#el-núcleo-cómo-viaja-la-plata-entre-países)), y la persona solo ve el **total en su moneda antes de confirmar**. |
+| **Agente de mejor tasa** | Al enviar eliges **pagar al instante** o **con mejor tasa**. Con mejor tasa, un agente compara comerciantes por precio, reputación y tiempo de respuesta, con la plata en custodia y una **espera máxima de 30 s**. La ganancia es una mejor tasa, no especular con cripto. |
 | **Habla con Guru** | Un asistente donde escribes o **dictas por voz** *"envía 50 soles a Sofía"*, o le **muestras la foto de un QR de cobro**, y prepara el envío por ti. |
 | **Seguridad que se nota** | Un **motor de riesgo** puntúa cada operación de 0 a 100 y explica *por qué* algo es inusual. Solo pide un paso extra cuando hace falta. |
 | **Tu primera vez** | Un **tutorial guiado** sobre la app real y un glosario de 4 términos (cripto, dólar digital, swap, comisión) en una línea cada uno. |
@@ -83,7 +93,7 @@ Millones de latinoamericanos viven entre fronteras. Mandan plata a su familia, c
   <tr>
     <td align="center"><b>Acceso seguro</b><br/><sub>Clave numérica validada en el servidor, con límite de intentos.</sub></td>
     <td align="center"><b>Bienvenida</b><br/><sub>Qué hace la app, en tres líneas.</sub></td>
-    <td align="center"><b>Tutorial guiado</b><br/><sub>9 pasos sobre la app real, se puede saltar.</sub></td>
+    <td align="center"><b>Tutorial guiado</b><br/><sub>10 pasos sobre la app real, se puede saltar.</sub></td>
     <td align="center"><b>Inicio</b><br/><sub>Saldo por moneda, accesos rápidos y Guru siempre a mano.</sub></td>
   </tr>
 </table>
@@ -93,19 +103,36 @@ Millones de latinoamericanos viven entre fronteras. Mandan plata a su familia, c
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/media/screens/transfer-contacts.png" alt="Elegir contacto o escribir un alias nuevo" width="190" /></td>
-    <td align="center" width="25%"><img src="docs/media/screens/transfer-route.png" alt="Comparando redes para encontrar la ruta más barata" width="190" /></td>
-    <td align="center" width="25%"><img src="docs/media/screens/transfer-total.png" alt="Resumen con comisión y total a pagar en soles" width="190" /></td>
-    <td align="center" width="25%"><img src="docs/media/screens/transfer-success.png" alt="Envío completado con número de operación" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/transfer-amount.png" alt="Monto con la moneda del país que recibe marcada y el total en soles" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/transfer-popup.png" alt="Ventana '¿Cómo quieres pagar?' con pagar al instante o con mejor tasa" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/transfer-success.png" alt="Envío completado con el ahorro y el número de operación" width="190" /></td>
   </tr>
   <tr>
     <td align="center"><b>① A quién</b><br/><sub>Contactos por país o cualquier alias nuevo.</sub></td>
-    <td align="center"><b>② Mejor ruta</b><br/><sub>Compara USDC, USDT, XRP y la vía bancaria.</sub></td>
-    <td align="center"><b>③ Un solo total</b><br/><sub>Comisión y total en tu moneda antes de confirmar.</sub></td>
-    <td align="center"><b>④ Comprobante</b><br/><sub>Número de operación con fecha y hora.</sub></td>
+    <td align="center"><b>② Monto y moneda</b><br/><sub>La del país que recibe viene marcada; ves el total en soles.</sub></td>
+    <td align="center"><b>③ ¿Cómo quieres pagar?</b><br/><sub>Al instante, o con mejor tasa si puedes esperar un poco.</sub></td>
+    <td align="center"><b>④ Comprobante</b><br/><sub>Lo que pagaste, lo que ahorraste y el n.º de operación.</sub></td>
   </tr>
 </table>
 
-### 3 · Guru y la seguridad que se explica
+### 3 · El agente de mejor tasa
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/media/screens/agent-searching.png" alt="El agente compara comerciantes y muestra el ahorro mientras espera la confirmación" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/agent-confirmed.png" alt="El comerciante confirmó: ahorraste frente a la tasa normal" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/agent-expired.png" alt="A los 30 segundos: seguir esperando o pagar al instante" width="190" /></td>
+    <td align="center" width="25%"><img src="docs/media/screens/tutorial-agent.png" alt="Paso del tutorial en Ayuda que explica el agente" width="190" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Compara por ti</b><br/><sub>Precio, ⭐ reputación y tiempo de respuesta. Descarta al poco confiable.</sub></td>
+    <td align="center"><b>Ahorro visible</b><br/><sub>La plata sale de custodia solo cuando el comerciante confirma.</sub></td>
+    <td align="center"><b>Espera máxima: 30 s</b><br/><sub>Si nadie confirma, eliges seguir esperando o pagar al instante.</sub></td>
+    <td align="center"><b>Explicado en Ayuda</b><br/><sub>Qué es, qué beneficio trae y cómo funciona.</sub></td>
+  </tr>
+</table>
+
+### 4 · Guru y la seguridad que se explica
 
 <table>
   <tr>
@@ -116,7 +143,7 @@ Millones de latinoamericanos viven entre fronteras. Mandan plata a su familia, c
   </tr>
   <tr>
     <td align="center"><b>Guru</b><br/><sub>Escribe, dicta por voz o muestra un QR.</sub></td>
-    <td align="center"><b>De frase a envío</b><br/><sub><i>"envía 50 soles a Sofía"</i> → resumen listo para revisar.</sub></td>
+    <td align="center"><b>De frase a envío</b><br/><sub><i>"envía 200 pesos mexicanos a Sofía"</i> → resumen con la moneda del monto y el total.</sub></td>
     <td align="center"><b>Riesgo explicado</b><br/><sub>Puntaje 0–100 y el <i>por qué</i> en lenguaje simple.</sub></td>
     <td align="center"><b>Paso extra</b><br/><sub>Solo cuando el riesgo es alto: código de 6 dígitos.</sub></td>
   </tr>
